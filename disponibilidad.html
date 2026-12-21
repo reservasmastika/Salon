@@ -1,0 +1,47 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MÁSTIKA - Disponibilidad</title>
+<link rel="icon" href="icono-mastika-192.png"><link rel="apple-touch-icon" href="icono-mastika-180.png">
+<style>
+body{background:#0e0e0e;color:#eee;font-family:sans-serif;margin:0 auto;max-width:480px;padding:12px;text-align:center}
+h1{color:#d4af37;font-size:22px}
+button,a{font-size:16px;padding:10px;border-radius:8px;border:1px solid #d4af37;background:#1c1c1c;color:#eee;text-decoration:none}
+.nav{display:flex;justify-content:space-between;align-items:center}
+#grilla{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:12px 0}
+.dia{padding:4px 0;border:1px solid #333;border-radius:6px}
+.dia i{display:block;height:8px;margin:3px;border-radius:3px;background:#27ae60}
+.dia i.Reservado{background:#c0392b}.dia i.Consultado{background:#e6b800}
+</style></head><body>
+<h1>MÁSTIKA 1·60<br>Fechas disponibles</h1>
+<div class="nav"><button id="ant">‹</button><b id="mes"></b><button id="sig">›</button></div>
+<div id="grilla"></div>
+<p>Barra de arriba: mañana. Abajo: tarde.<br>Verde: libre. Amarillo: a confirmar. Rojo: ocupado.</p>
+<p id="msg">Cargando…</p>
+<p><a id="wsp">Consultar por WhatsApp</a></p>
+<script>
+const URL_API='https://script.google.com/macros/s/AKfycbxxdS8lHTMqVWHVdErQbtrkDHMplXN5Mc_ddPCELM2-liVTi10XyAVnMDFTECxEiBnn/exec';
+const NUMERO='5493885184777';
+const $=id=>document.getElementById(id);
+let datos=null,ver=new Date();ver.setDate(1);
+$('wsp').href='https://wa.me/'+NUMERO+'?text='+encodeURIComponent('Hola, quiero consultar una fecha en MÁSTIKA');
+function pintar(){
+  const a=ver.getFullYear(),m=ver.getMonth(),g=$('grilla');
+  $('mes').textContent=ver.toLocaleDateString('es-AR',{month:'long',year:'numeric'});
+  g.innerHTML='';
+  if(!datos)return;
+  ['Lu','Ma','Mi','Ju','Vi','Sá','Do'].forEach(d=>g.append(Object.assign(document.createElement('b'),{textContent:d})));
+  for(let i=0;i<(ver.getDay()+6)%7;i++)g.append(document.createElement('span'));
+  for(let n=1;n<=new Date(a,m+1,0).getDate();n++){
+    const d=a+'-'+String(m+1).padStart(2,'0')+'-'+String(n).padStart(2,'0');
+    const c=document.createElement('div');c.className='dia';c.textContent=n;
+    for(const t of ['M','T']){const i=document.createElement('i');i.className=datos.find(r=>r[0]===d&&r[1]===t)?.[2]||'';c.append(i)}
+    g.append(c);
+  }
+}
+$('ant').onclick=()=>{ver.setMonth(ver.getMonth()-1);pintar()};
+$('sig').onclick=()=>{ver.setMonth(ver.getMonth()+1);pintar()};
+pintar();
+fetch(URL_API,{method:'POST',body:JSON.stringify({accion:'publico'})}).then(r=>r.json()).then(r=>{
+  if(!r.publico)throw 0;datos=r.publico;$('msg').textContent='';pintar();
+}).catch(()=>$('msg').textContent='No se pudo cargar. Consultanos por WhatsApp.');
+</script></body></html>

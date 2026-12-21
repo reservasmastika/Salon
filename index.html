@@ -1,0 +1,80 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MÁSTIKA</title><link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icono-mastika-180.png"><meta name="theme-color" content="#0e0e0e">
+<style>
+body{background:#0e0e0e;color:#eee;font-family:sans-serif;margin:0 auto;max-width:480px;padding:12px}
+h1{color:#d4af37;text-align:center;font-size:22px}
+button,input,select{font-size:16px;padding:10px;border-radius:8px;border:1px solid #d4af37;background:#1c1c1c;color:#eee;box-sizing:border-box}
+input,select,form button{width:100%;margin:4px 0}
+.nav{display:flex;justify-content:space-between;align-items:center}
+#grilla{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:10px 0;text-align:center}
+.dia{padding:4px 0;min-width:0}.dia i{display:block;height:8px;margin:3px;border-radius:3px;background:#444}
+.dia i.Reservado{background:#c0392b}.dia i.Consultado{background:#e6b800}
+dialog{background:#161616;color:#eee;border:1px solid #d4af37;border-radius:12px;width:90%}
+</style></head><body>
+<h1>MÁSTIKA 1·60</h1>
+<div class="nav"><button id="ant">‹</button><b id="mes"></b><button id="sig">›</button></div>
+<div id="grilla"></div>
+<p>Barra de arriba: mañana. Abajo: tarde.<br>Rojo: reservado. Amarillo: consultado. Gris: libre.</p>
+<button id="act">Actualizar</button> <span id="msg"></span>
+<dialog id="dlg"><form id="f">
+<b id="tit"></b>
+<select id="turno"><option value="M">Mañana (5 h)</option><option value="T">Tarde (5 h)</option></select>
+<select id="estado"><option>Reservado</option><option>Consultado</option></select>
+<input id="cliente" placeholder="Cliente" required>
+<input id="telefono" placeholder="Teléfono" type="tel">
+<input id="sena" placeholder="Seña $" inputmode="numeric">
+<input id="saldo" placeholder="Saldo $" inputmode="numeric">
+<input id="quien" placeholder="Quién carga" required>
+<button>Guardar</button>
+<button type="button" id="borrar">Liberar turno</button>
+<button type="button" id="cerrar">Cerrar</button>
+</form></dialog>
+<script>
+const URL_API='https://script.google.com/macros/s/AKfycbxx4LB_SYgSVrX2ptddpupAe4SDq9tGMxSTIRV1x3sHrr0hTxW4sHnyh50_dF_1uhO8/exec';
+const $=id=>document.getElementById(id);
+const campos=['estado','cliente','telefono','sena','saldo','quien'];
+let datos=[],fecha='',version='',ver=new Date();ver.setDate(1);
+let clave='';try{clave=localStorage.getItem('clave')||''}catch(e){}
+const buscar=(d,t)=>datos.find(r=>r[0]===d&&r[1]===t);
+async function api(o){
+  if(!clave){clave=prompt('Clave de la familia')||'';}
+  $('msg').textContent='Cargando…';
+  try{
+    const r=await (await fetch(URL_API,{method:'POST',body:JSON.stringify({...o,clave})})).json();
+    if(r.error){if(r.error==='Clave incorrecta')clave='';alert(r.error);$('msg').textContent='';return false}
+    try{localStorage.setItem('clave',clave)}catch(e){}
+    datos=r.reservas;pintar();$('msg').textContent='Al día';return true;
+  }catch(e){$('msg').textContent='Sin conexión: no se guardó ni actualizó';return false}
+}
+function pintar(){
+  const a=ver.getFullYear(),m=ver.getMonth(),g=$('grilla');
+  $('mes').textContent=ver.toLocaleDateString('es-AR',{month:'long',year:'numeric'});
+  g.innerHTML='';
+  ['Lu','Ma','Mi','Ju','Vi','Sá','Do'].forEach(d=>g.append(Object.assign(document.createElement('b'),{textContent:d})));
+  for(let i=0;i<(ver.getDay()+6)%7;i++)g.append(document.createElement('span'));
+  for(let n=1;n<=new Date(a,m+1,0).getDate();n++){
+    const d=a+'-'+String(m+1).padStart(2,'0')+'-'+String(n).padStart(2,'0');
+    const b=document.createElement('button');b.className='dia';b.textContent=n;
+    for(const t of ['M','T']){const i=document.createElement('i');i.className=buscar(d,t)?.[2]||'';b.append(i)}
+    b.onclick=()=>abrir(d);g.append(b);
+  }
+}
+function llenar(){
+  const r=buscar(fecha,$('turno').value);version=r?r[8]:'';
+  campos.forEach((c,i)=>$(c).value=r?r[i+2]:(c==='estado'?'Reservado':''));
+}
+function abrir(d){fecha=d;$('tit').textContent=d.split('-').reverse().join('/');$('turno').value=buscar(d,'M')&&!buscar(d,'T')?'T':'M';llenar();$('dlg').showModal()}
+const base=()=>({fecha,turno:$('turno').value,version});
+$('turno').onchange=llenar;
+$('f').onsubmit=async e=>{e.preventDefault();const o={accion:'guardar',...base()};campos.forEach(c=>o[c]=$(c).value);if(await api(o))$('dlg').close()};
+$('borrar').onclick=async()=>{if(confirm('¿Liberar este turno?')&&await api({accion:'borrar',...base()}))$('dlg').close()};
+$('cerrar').onclick=()=>$('dlg').close();
+$('ant').onclick=()=>{ver.setMonth(ver.getMonth()-1);pintar()};
+$('sig').onclick=()=>{ver.setMonth(ver.getMonth()+1);pintar()};
+$('act').onclick=()=>api({accion:'listar'});
+document.onvisibilitychange=()=>{if(!document.hidden)api({accion:'listar'})};
+setInterval(()=>{if(!document.hidden&&!$('dlg').open&&clave)api({accion:'listar'})},60000);
+pintar();api({accion:'listar'});
+</script></body></html>
